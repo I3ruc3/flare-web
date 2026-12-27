@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -216,6 +217,8 @@ class Builder(unittest.TestCase):
                 "web/app.js": "",
                 "scripts/build.py": "builder",
                 "tests/test_upstream.py": "tests",
+                "tests/__pycache__/test_upstream.cpython-314.pyc": "cache",
+                "scripts/__pycache__/upstream.cpython-314.pyc": "cache",
                 "upstream.json": json.dumps(dict(PINS, version="1.16.2")),
                 "README.md": "readme", "COPYING": "license", "package.json": "{}",
                 "package-lock.json": "{}", "wrangler.jsonc": "{}",
@@ -246,7 +249,10 @@ class Builder(unittest.TestCase):
             self.assertEqual(manifest["totalBytes"], 4)
             self.assertTrue((dist / manifest["engineScript"]).exists())
             self.assertTrue((dist / manifest["wasm"]).exists())
-            self.assertTrue((dist / "source.tar.gz").exists())
+            with tarfile.open(dist / "source.tar.gz") as archive:
+                names = [Path(name) for name in archive.getnames()]
+                self.assertIn(Path("builder/tests/test_upstream.py"), names)
+                self.assertFalse(any("__pycache__" in name.parts or name.suffix == ".pyc" for name in names))
             self.assertIn("{{FLARE_VERSION}}", (work / "source-bundle/builder/web/index.html").read_text())
             self.assertIn("Module.onGameReady()", (work / "web-engine/src/main.cpp").read_text())
 

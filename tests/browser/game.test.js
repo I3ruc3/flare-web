@@ -122,6 +122,49 @@ browserTest('cancel stops loading and releases the real Web Lock', async context
   assert.equal(await page.evaluate(() => typeof window.Module), 'undefined');
 });
 
+browserTest('exhausted downloads release the save lock before the engine starts', async context => {
+  const page = await open(context);
+  await page.route('**/assets/**', route => route.fulfill({ status: 503 }));
+  await page.locator('#start').click();
+  await page.locator('#error').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#error').textContent(), /503/);
+  assert.equal(await page.evaluate(() => typeof window.Module), 'undefined');
+  const other = await open(context);
+  assert.equal(await other.evaluate(() => navigator.locks.request('flare-web-save-v1', { ifAvailable: true }, lock => !!lock)), true);
+});
+
+browserTest('narrow windows show the full cover during download and after failure', async context => {
+  const page = await open(context);
+  const finish = deferred();
+  await page.route('**/assets/**', async route => {
+    await finish.promise;
+    await route.fulfill({ status: 503 });
+  });
+  async function checkCover(selectors) {
+    for (const width of [320, 390, 650, 651, 660, 720, 768, 820, 1024]) {
+      await page.setViewportSize({ width, height: 950 });
+      const clipped = await page.evaluate(selectors => {
+        const stage = document.querySelector('#stage').getBoundingClientRect();
+        if (stage.left < 0 || stage.right > window.innerWidth) return ['#stage'];
+        return selectors.filter(selector => {
+          const box = document.querySelector(selector).getBoundingClientRect();
+          return !box.height || box.top < stage.top || box.bottom > stage.bottom ||
+            box.left < stage.left || box.right > stage.right;
+        });
+      }, selectors);
+      assert.deepEqual(clipped, [], `Clipped controls at ${width}px`);
+    }
+  }
+  await checkCover(['.logo', '#start', '#load-label']);
+  await page.locator('#start').click();
+  await page.locator('#progress').waitFor({ state: 'visible' });
+  try {
+    await checkCover(['.logo', '#cancel', '#load-label', '#progress']);
+  } finally { finish.resolve(); }
+  await page.locator('#error').waitFor({ state: 'visible' });
+  await checkCover(['.logo', '#start', '#error']);
+});
+
 browserTest('exporting an empty profile does not create or modify an IDBFS database', async context => {
   const page = await open(context);
   await page.locator('#export').click();

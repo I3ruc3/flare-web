@@ -146,11 +146,11 @@ void Platform::FSCommit() {
     shutil.copytree(stage/'cmake', source/'engine/cmake', dirs_exist_ok=True)
     shutil.copy2(stage/'CMakeLists.txt', source/'engine/CMakeLists.txt')
     shutil.copy2(stage/'COPYING', source/'engine/COPYING')
-    shutil.copytree(ROOT/'scripts', source/'builder/scripts', dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
-    shutil.copytree(ROOT/'web', source/'builder/web', dirs_exist_ok=True)
+    for directory in ('scripts', 'web', 'tests'):
+        shutil.copytree(ROOT/directory, source/'builder'/directory,
+                        ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     for name in ('upstream.json', 'README.md', 'COPYING', 'package.json', 'package-lock.json', 'wrangler.jsonc'):
         shutil.copy2(ROOT/name, source/'builder'/name)
-    shutil.copytree(ROOT/'tests', source/'builder/tests', dirs_exist_ok=True)
     shutil.make_archive(str(DIST/'source'), 'gztar', source)
     (DIST/'.nojekyll').touch()
     print(f'Built Flare {PIN["version"]}: {len(chunks)} data chunks, {offset/1024/1024:.1f} MiB')

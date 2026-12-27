@@ -76,10 +76,11 @@ $('start').onclick = async () => {
     script.onerror = () => fail(Error('无法加载游戏引擎，请刷新重试；仍可导出本地存档'));
     document.body.append(script);
   } catch (error) {
-    if (phase === 'loading' && controller.signal.aborted && controller.signal.reason?.name === 'AbortError') {
-      // No engine has been attached, and loadChunks has stopped all workers.
-      releaseLock?.();
-      releaseLock = undefined;
+    if (phase !== 'loading') return fail(error);
+    // No engine is attached, and loadChunks has stopped all workers.
+    releaseLock?.();
+    releaseLock = undefined;
+    if (controller.signal.reason?.name === 'AbortError') {
       phase = 'idle';
       $('start').textContent = '开始游戏 ↗';
       $('load-label').textContent = '下载已取消，可重新开始；已保存的存档不受影响。';
